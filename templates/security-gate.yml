@@ -19,6 +19,6 @@ jobs:
     with:
       staging_url: ${{ vars.STAGING_URL }}
       enable_ai_review: true
-      primary_model: "gemini-2.5-flash"
-      fallback_model: "gemini-2.5-pro"
+      primary_model: "gemini-3.8-flash"
+      fallback_model: "gemini-2.5-flash"
     secrets: inherit
