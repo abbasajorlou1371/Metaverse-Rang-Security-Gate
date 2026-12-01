@@ -1,0 +1,25 @@
+title = "MetaRang (iranpsc) Gitleaks Security Configuration"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "metarang-bale-bot-token"
+description = "Detected potential Bale Messenger Bot Token"
+regex = '''(?i)(bale[_-]?bot[_-]?token|bale[_-]?token)[\s:=]+["']?([0-9]{8,12}:[a-zA-Z0-9_-]{30,60})["']?'''
+tags = ["secret", "bale", "metarang"]
+
+[[rules]]
+id = "metarang-ethereum-private-key"
+description = "Detected potential EVM / Arbitrum 64-hex Private Key assignment"
+regex = '''(?i)(private[_-]?key|deployer[_-]?key|wallet[_-]?secret)[\s:=]+["']?(0x)?[a-fA-F0-9]{64}["']?'''
+tags = ["secret", "web3", "critical"]
+
+[allowlist]
+description = "Global allowlist for safe test fixtures and documentation"
+paths = [
+  '''^\.github/workflows/''',
+  '''^docs/''',
+  '''test_fixtures/''',
+  '''\.example$'''
+]

@@ -1,0 +1,14 @@
+# MetaRang Safe Staging DAST Profile (Non-Destructive)
+severity:
+  - critical
+  - high
+  - medium
+exclude-tags:
+  - dos
+  - intrusive
+  - fuzz
+  - brute-force
+rate-limit: 20
+concurrency: 10
+timeout: 10
+retries: 1

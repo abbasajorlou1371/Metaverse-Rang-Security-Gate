@@ -1,0 +1,56 @@
+name: "MetaRang Detect Project Stack"
+description: "Auto-detects technology stacks based on repository files"
+outputs:
+  is_go:
+    description: "True if Go module is detected"
+    value: ${{ steps.detect.outputs.is_go }}
+  is_node:
+    description: "True if Node.js / Next.js / React project is detected"
+    value: ${{ steps.detect.outputs.is_node }}
+  is_laravel:
+    description: "True if PHP / Laravel project is detected"
+    value: ${{ steps.detect.outputs.is_laravel }}
+  is_solidity:
+    description: "True if Solidity / Foundry project is detected"
+    value: ${{ steps.detect.outputs.is_solidity }}
+  is_unity:
+    description: "True if Unity / C# project is detected"
+    value: ${{ steps.detect.outputs.is_unity }}
+  has_docker:
+    description: "True if Dockerfile is detected"
+    value: ${{ steps.detect.outputs.has_docker }}
+  primary_stack:
+    description: "Primary stack identifier for AI Red Team prompts"
+    value: ${{ steps.detect.outputs.primary_stack }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Detect Stack Files
+      id: detect
+      shell: bash
+      run: |
+        IS_GO=$( [ -f go.mod ] || find . -maxdepth 3 -name "go.mod" | grep -q . && echo true || echo false )
+        IS_NODE=$( [ -f package.json ] || find . -maxdepth 3 -name "package.json" | grep -q . && echo true || echo false )
+        IS_LARAVEL=$( [ -f composer.json ] && echo true || echo false )
+        IS_SOLIDITY=$( [ -f foundry.toml ] || find . -maxdepth 4 -name "*.sol" | grep -q . && echo true || echo false )
+        IS_UNITY=$( [ -d ProjectSettings ] || find . -maxdepth 3 -name "*.csproj" | grep -q . && echo true || echo false )
+        HAS_DOCKER=$( find . -maxdepth 3 -name "Dockerfile*" | grep -q . && echo true || echo false )
+
+        PRIMARY="generic"
+        if [ "$IS_SOLIDITY" = "true" ]; then PRIMARY="solidity";
+        elif [ "$IS_GO" = "true" ]; then PRIMARY="go";
+        elif [ "$IS_LARAVEL" = "true" ]; then PRIMARY="laravel";
+        elif [ "$IS_NODE" = "true" ]; then PRIMARY="nextjs";
+        elif [ "$IS_UNITY" = "true" ]; then PRIMARY="unity";
+        fi
+
+        echo "is_go=$IS_GO" >> "$GITHUB_OUTPUT"
+        echo "is_node=$IS_NODE" >> "$GITHUB_OUTPUT"
+        echo "is_laravel=$IS_LARAVEL" >> "$GITHUB_OUTPUT"
+        echo "is_solidity=$IS_SOLIDITY" >> "$GITHUB_OUTPUT"
+        echo "is_unity=$IS_UNITY" >> "$GITHUB_OUTPUT"
+        echo "has_docker=$HAS_DOCKER" >> "$GITHUB_OUTPUT"
+        echo "primary_stack=$PRIMARY" >> "$GITHUB_OUTPUT"
+
+        echo "Detected Stack -> Go:$IS_GO | Node:$IS_NODE | Laravel:$IS_LARAVEL | Solidity:$IS_SOLIDITY | Unity:$IS_UNITY | Docker:$HAS_DOCKER | Primary:$PRIMARY"

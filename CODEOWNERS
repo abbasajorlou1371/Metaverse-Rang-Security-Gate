@@ -1,0 +1,9 @@
+# Global repository ownership — MetaRang (iranpsc)
+* @hosseinqadiri
+
+# Strict Owner-Only protection on Emergency Kill-Switch, Workflows, and Security Rules
+/configs/gate-status.json @hosseinqadiri
+/.github/ @hosseinqadiri
+/configs/ @hosseinqadiri
+/agents/ @hosseinqadiri
+/actions/ @hosseinqadiri

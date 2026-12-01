@@ -1,0 +1,19 @@
+name: "MetaRang Solidity Security Stack (Slither + Foundry Fuzzing)"
+description: "Runs Slither static analysis and Foundry fuzz testing on smart contracts"
+runs:
+  using: "composite"
+  steps:
+    - name: Install Foundry
+      if: hashFiles('foundry.toml') != ''
+      uses: foundry-rs/foundry-toolchain@v1
+
+    - name: Run Foundry Fuzz Tests
+      if: hashFiles('foundry.toml') != ''
+      shell: bash
+      run: forge test --fuzz-runs 500
+
+    - name: Run Slither Static Analyzer (Block Medium+)
+      shell: bash
+      run: |
+        pip install --quiet slither-analyzer
+        slither . --fail-medium --exclude-informational --exclude-low

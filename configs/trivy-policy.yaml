@@ -1,0 +1,11 @@
+# MetaRang Trivy Policy — Blocks CRITICAL, HIGH, and MEDIUM findings (LOW is warning-only)
+severity:
+  - CRITICAL
+  - HIGH
+  - MEDIUM
+ignore-unfixed: true
+exit-code: 1
+scanners:
+  - vuln
+  - misconfig
+  - secret

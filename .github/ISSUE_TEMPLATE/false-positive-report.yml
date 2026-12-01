@@ -1,0 +1,58 @@
+name: "False Positive / Scanner Rule Fix"
+description: "گزارش خطای کاذب اسکنر یا ایجنت Red Team برای اصلاح قانون در مخزن مرکزی | Report a false positive to refine central security rules"
+title: "[False-Positive]: "
+labels: ["security", "false-positive", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ### استاندارد رسیدگی به خطای کاذب (False Positive Governance)
+        از آنجا که در مخازن `iranpsc` مسیر Bypass دستی وجود ندارد، در صورت قفل شدن اشتباه یک Pull Request این فرم را دقیق تکمیل کنید تا قانون مربوطه در مخزن مرکزی اصلاح و بهینه‌سازی شود.
+
+  - type: input
+    id: repo_pr
+    attributes:
+      label: "مخزن و لینک Pull Request قفل‌شده / Target Repo & PR Link"
+      placeholder: "https://github.com/iranpsc/REPO_NAME/pull/123"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: scanner_source
+    attributes:
+      label: "منبع خطا / Scanner or Layer Source"
+      options:
+        - "Gitleaks (Secret Scanning)"
+        - "Semgrep (SAST)"
+        - "Trivy (Dependencies / Misconfig)"
+        - "Go Scanners (govulncheck / gosec)"
+        - "Node / Laravel Audit"
+        - "Solidity (Slither / Foundry Fuzzing)"
+        - "Nuclei (DAST Staging)"
+        - "Gemini AI Red Team Agent"
+    validations:
+      required: true
+
+  - type: input
+    id: rule_id
+    attributes:
+      label: "شناسه قانون و مسیر فایل / Rule ID, File Path & Line"
+      placeholder: "e.g. metarang-go-sql-fmt-sprintf at internal/repo/user.go:84"
+    validations:
+      required: true
+
+  - type: textarea
+    id: technical_justification
+    attributes:
+      label: "استدلال فنی / Technical Justification"
+      description: "توضیح دهید چرا این مورد آسیب‌پذیری امنیتی محسوب نمی‌شود و چه مکانیزم محافظتی جایگزین وجود دارد."
+    validations:
+      required: true
+
+  - type: textarea
+    id: suggested_rule_fix
+    attributes:
+      label: "پیشنهاد اصلاح قانون یا پرامپت (اختیاری) / Suggested Rule or Prompt Improvement"
+      placeholder: "در صورت داشتن پیشنهاد برای بهینه‌سازی قانون در configs/ یا agents/prompts/ بنویسید."
+    validations:
+      required: false

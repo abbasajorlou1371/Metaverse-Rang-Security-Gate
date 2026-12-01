@@ -1,0 +1,18 @@
+name: "MetaRang Node / Next.js Security Stack"
+description: "Audits Node/Next.js dependencies blocking moderate (medium) and above"
+runs:
+  using: "composite"
+  steps:
+    - name: Run Package Audit (Medium+)
+      shell: bash
+      run: |
+        if [ -f pnpm-lock.yaml ]; then
+          corepack enable
+          pnpm audit --audit-level=moderate
+        elif [ -f package-lock.json ]; then
+          npm audit --audit-level=moderate
+        elif [ -f yarn.lock ]; then
+          yarn audit --level moderate
+        else
+          echo "No lockfile found; skipping package manager audit (Trivy still covers dependencies)."
+        fi

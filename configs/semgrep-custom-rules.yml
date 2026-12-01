@@ -1,0 +1,34 @@
+rules:
+  - id: metarang-nextjs-dangerously-set-inner-html
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: "Unsafe usage of dangerouslySetInnerHTML detected. Sanitize HTML with DOMPurify before rendering."
+    pattern: dangerouslySetInnerHTML={{ __html: $X }}
+    metadata:
+      category: security
+      cwe: "CWE-79: Cross-Site Scripting (XSS)"
+      metarang_severity: HIGH
+
+  - id: metarang-go-sql-fmt-sprintf
+    languages: [go]
+    severity: ERROR
+    message: "Potential SQL injection via fmt.Sprintf in database query. Use parameterized queries."
+    patterns:
+      - pattern: $DB.$METHOD(fmt.Sprintf($QUERY, ...))
+      - metavariable-regex:
+          metavariable: $METHOD
+          regex: ^(Query|QueryRow|Exec|Raw)$
+    metadata:
+      category: security
+      cwe: "CWE-89: SQL Injection"
+      metarang_severity: CRITICAL
+
+  - id: metarang-hardcoded-jwt-secret
+    languages: [go, typescript, javascript, php]
+    severity: ERROR
+    message: "Hardcoded JWT signing secret detected. Load secrets exclusively from environment variables."
+    pattern-regex: '(?i)(jwt_secret|jwtSecret)\s*[:=]\s*["''][a-zA-Z0-9_\-!@#$%^&*]{8,}["'']'
+    metadata:
+      category: security
+      cwe: "CWE-798: Use of Hard-coded Credentials"
+      metarang_severity: CRITICAL

@@ -1,0 +1,46 @@
+name: "MetaRang SAST Scanner (Semgrep + SARIF)"
+description: "Runs Semgrep SAST with OWASP + MetaRang custom rules and uploads SARIF"
+inputs:
+  custom_rules_path:
+    description: "Path to semgrep-custom-rules.yml"
+    required: true
+runs:
+  using: "composite"
+  steps:
+    - name: Install Semgrep
+      shell: bash
+      run: pip install --quiet semgrep
+
+    - name: Execute Semgrep Scan
+      id: semgrep
+      shell: bash
+      continue-on-error: true
+      run: |
+        semgrep scan \
+          --config p/owasp-top-ten \
+          --config p/golang \
+          --config p/typescript \
+          --config p/nextjs \
+          --config p/php \
+          --config p/csharp \
+          --config p/secrets \
+          --config "${{ inputs.custom_rules_path }}" \
+          --severity ERROR \
+          --severity WARNING \
+          --sarif --output semgrep-results.sarif \
+          --error
+
+    - name: Upload SARIF to GitHub Code Scanning
+      if: always() && hashFiles('semgrep-results.sarif') != ''
+      uses: github/codeql-action/upload-sarif@v3
+      continue-on-error: true
+      with:
+        sarif_file: semgrep-results.sarif
+        category: metarang-semgrep-sast
+
+    - name: Enforce Blocking Policy on Semgrep Findings
+      if: steps.semgrep.outcome == 'failure'
+      shell: bash
+      run: |
+        echo "::error::Semgrep detected CRITICAL, HIGH, or MEDIUM security findings. Merge is blocked."
+        exit 1

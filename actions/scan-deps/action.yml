@@ -1,0 +1,13 @@
+name: "MetaRang Dependency & Misconfig Scanner (Trivy)"
+description: "Scans filesystem, packages, and Dockerfiles blocking CRITICAL, HIGH, and MEDIUM"
+runs:
+  using: "composite"
+  steps:
+    - name: Run Trivy Filesystem & Config Scan
+      uses: aquasecurity/trivy-action@0.28.0
+      with:
+        scan-type: "fs"
+        scan-ref: "."
+        severity: "CRITICAL,HIGH,MEDIUM"
+        ignore-unfixed: true
+        exit-code: "1"

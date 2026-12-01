@@ -1,0 +1,38 @@
+name: "MetaRang Context-Aware AI Red Team Agent"
+description: "Runs Gemini Red Team Pentester with Flash->Pro fallback, 429 notification, and bilingual Issue reporting"
+inputs:
+  gate_engine_path:
+    description: "Local path to checked-out Metaverse-Rang-Security-Gate repository"
+    required: true
+  target_repo_path:
+    description: "Local path to target repository"
+    required: true
+  primary_stack:
+    description: "Detected primary stack (go, nextjs, laravel, solidity, unity, generic)"
+    required: true
+  primary_model:
+    description: "Primary Gemini model"
+    required: false
+    default: "gemini-2.5-flash"
+  fallback_model:
+    description: "Fallback Gemini model when primary hits 429/quota"
+    required: false
+    default: "gemini-2.5-pro"
+runs:
+  using: "composite"
+  steps:
+    - name: Setup Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: "3.11"
+
+    - name: Execute Context-Aware AI Red Team Agent
+      shell: bash
+      env:
+        GATE_ENGINE_PATH: ${{ inputs.gate_engine_path }}
+        TARGET_REPO_PATH: ${{ inputs.target_repo_path }}
+        PRIMARY_STACK: ${{ inputs.primary_stack }}
+        GEMINI_PRIMARY_MODEL: ${{ inputs.primary_model }}
+        GEMINI_FALLBACK_MODEL: ${{ inputs.fallback_model }}
+      run: |
+        python3 "$GATE_ENGINE_PATH/agents/redteam_agent.py"

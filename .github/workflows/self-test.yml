@@ -1,0 +1,44 @@
+name: Security Gate Self-Test
+
+on:
+  pull_request:
+    branches: [ main ]
+  push:
+    branches: [ main ]
+
+jobs:
+  validate-repo:
+    name: Validate YAML, JSON, TOML & Python
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Validators
+        run: pip install --quiet pyyaml
+
+      - name: Validate All Configs, Workflows & Python Scripts
+        run: |
+          python3 - << 'EOF'
+          import json, pathlib, py_compile, tomllib, yaml
+
+          root = pathlib.Path(".")
+          for p in root.rglob("*.yml"):
+              yaml.safe_load(p.read_text(encoding="utf-8"))
+              print(f"OK YAML: {p}")
+          for p in root.rglob("*.yaml"):
+              yaml.safe_load(p.read_text(encoding="utf-8"))
+              print(f"OK YAML: {p}")
+          for p in root.rglob("*.json"):
+              json.loads(p.read_text(encoding="utf-8"))
+              print(f"OK JSON: {p}")
+          for p in root.rglob("*.toml"):
+              tomllib.loads(p.read_text(encoding="utf-8"))
+              print(f"OK TOML: {p}")
+          for p in root.rglob("*.py"):
+              py_compile.compile(str(p), doraise=True)
+              print(f"OK PY:   {p}")
+          EOF

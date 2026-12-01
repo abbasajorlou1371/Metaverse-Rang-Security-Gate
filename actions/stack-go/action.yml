@@ -1,0 +1,21 @@
+name: "MetaRang Go Security Stack (govulncheck + gosec)"
+description: "Runs Go-specific vulnerability and security static analysis"
+runs:
+  using: "composite"
+  steps:
+    - name: Setup Go
+      uses: actions/setup-go@v5
+      with:
+        go-version-file: "go.mod"
+
+    - name: Run govulncheck
+      shell: bash
+      run: |
+        go install golang.org/x/vuln/cmd/govulncheck@latest
+        govulncheck ./...
+
+    - name: Run gosec (Block Medium+)
+      shell: bash
+      run: |
+        go install github.com/securego/gosec/v2/cmd/gosec@latest
+        gosec -severity medium -confidence medium ./...

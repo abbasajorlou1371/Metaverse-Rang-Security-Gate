@@ -1,0 +1,24 @@
+# Copy this file to `.github/workflows/security-gate.yml` in any iranpsc repository.
+# این فایل را در مسیر `.github/workflows/security-gate.yml` مخزن هدف کپی کنید.
+name: Security Gate
+
+on:
+  pull_request:
+    branches: [ main ]
+    types: [ opened, synchronize, reopened ]
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+  security-events: write
+
+jobs:
+  redteam-gate:
+    uses: iranpsc/Metaverse-Rang-Security-Gate/.github/workflows/gate-orchestrator.yml@main
+    with:
+      staging_url: ${{ vars.STAGING_URL }}
+      enable_ai_review: true
+      primary_model: "gemini-2.5-flash"
+      fallback_model: "gemini-2.5-pro"
+    secrets: inherit

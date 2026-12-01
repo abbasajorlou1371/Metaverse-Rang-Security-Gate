@@ -1,0 +1,14 @@
+name: "MetaRang PHP / Laravel Security Stack"
+description: "Runs composer audit for PHP/Laravel vulnerabilities"
+runs:
+  using: "composite"
+  steps:
+    - name: Setup PHP
+      uses: shivammathur/setup-php@v2
+      with:
+        php-version: "8.3"
+        tools: composer
+
+    - name: Run Composer Audit
+      shell: bash
+      run: composer audit --locked --no-interaction

@@ -1,0 +1,218 @@
+name: MetaRang RedTeam Security Gate
+
+on:
+  workflow_call:
+    inputs:
+      staging_url:
+        description: "Staging URL for Nuclei DAST (optional)"
+        required: false
+        type: string
+        default: ""
+      enable_ai_review:
+        description: "Enable Context-Aware Gemini Red Team Agent"
+        required: false
+        type: boolean
+        default: true
+      primary_model:
+        description: "Primary Gemini model (default: gemini-2.5-flash)"
+        required: false
+        type: string
+        default: "gemini-2.5-flash"
+      fallback_model:
+        description: "Fallback Gemini model on 429 (default: gemini-2.5-pro)"
+        required: false
+        type: string
+        default: "gemini-2.5-pro"
+    secrets:
+      GEMINI_API_KEY:
+        required: false
+      STAGING_SCANNER_HEADER:
+        required: false
+      STAGING_BOT_AUTH_JSON:
+        required: false
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+  security-events: write
+
+jobs:
+  # Job 0: Owner-Only Live Emergency Kill-Switch Check
+  # Always reads live configs/gate-status.json from @main so pausing takes effect immediately across all repos
+  gate-control:
+    name: Gate Control (Kill-Switch Check)
+    runs-on: ubuntu-latest
+    outputs:
+      gate_enabled: ${{ steps.status.outputs.gate_enabled }}
+      reason: ${{ steps.status.outputs.reason }}
+    steps:
+      - name: Check Live Gate Status from Central Repo
+        id: status
+        run: |
+          STATUS_JSON=$(curl -sS "https://raw.githubusercontent.com/iranpsc/Metaverse-Rang-Security-Gate/main/configs/gate-status.json" || echo '{"gate_enabled":true}')
+          ENABLED=$(echo "$STATUS_JSON" | jq -r 'if has("gate_enabled") then .gate_enabled else true end')
+          REASON=$(echo "$STATUS_JSON" | jq -r '.reason // ""')
+          echo "gate_enabled=$ENABLED" >> "$GITHUB_OUTPUT"
+          echo "reason=$REASON" >> "$GITHUB_OUTPUT"
+          if [ "$ENABLED" = "false" ]; then
+            echo "::warning::EMERGENCY KILL-SWITCH ACTIVE BY OWNER. All security gate checks will safely pass. Reason: $REASON"
+          else
+            echo "Security Gate is ACTIVE."
+          fi
+
+  # Layer 1: Deterministic Scanners (Secrets, SAST, Trivy, Stack-Specific)
+  deterministic-scanners:
+    name: Security Scanners (SAST, Secrets & Deps)
+    runs-on: ubuntu-latest
+    needs: gate-control
+    outputs:
+      primary_stack: ${{ steps.stack.outputs.primary_stack }}
+    steps:
+      - name: Check Emergency Bypass
+        if: needs.gate-control.outputs.gate_enabled == 'false'
+        run: |
+          echo "Security Gate paused by Owner (Kill-Switch). Bypassing Layer 1 cleanly."
+          exit 0
+
+      - name: Checkout Target Repository
+        if: needs.gate-control.outputs.gate_enabled == 'true'
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Checkout Security Gate Engine
+        if: needs.gate-control.outputs.gate_enabled == 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: iranpsc/Metaverse-Rang-Security-Gate
+          ref: main
+          path: .metarang-gate
+
+      - name: Detect Project Stack
+        id: stack
+        if: needs.gate-control.outputs.gate_enabled == 'true'
+        uses: ./.metarang-gate/actions/detect-stack
+
+      - name: Secret Scanning (Gitleaks)
+        if: needs.gate-control.outputs.gate_enabled == 'true'
+        uses: ./.metarang-gate/actions/scan-secrets
+        with:
+          config_path: .metarang-gate/configs/gitleaks.toml
+
+      - name: SAST Scan (Semgrep + SARIF)
+        if: needs.gate-control.outputs.gate_enabled == 'true'
+        uses: ./.metarang-gate/actions/scan-sast
+        with:
+          custom_rules_path: .metarang-gate/configs/semgrep-custom-rules.yml
+
+      - name: Dependency & Dockerfile Scan (Trivy)
+        if: needs.gate-control.outputs.gate_enabled == 'true'
+        uses: ./.metarang-gate/actions/scan-deps
+
+      - name: Go Security Stack
+        if: needs.gate-control.outputs.gate_enabled == 'true' && steps.stack.outputs.is_go == 'true'
+        uses: ./.metarang-gate/actions/stack-go
+
+      - name: Node / Next.js Security Stack
+        if: needs.gate-control.outputs.gate_enabled == 'true' && steps.stack.outputs.is_node == 'true'
+        uses: ./.metarang-gate/actions/stack-node
+
+      - name: Laravel / PHP Security Stack
+        if: needs.gate-control.outputs.gate_enabled == 'true' && steps.stack.outputs.is_laravel == 'true'
+        uses: ./.metarang-gate/actions/stack-laravel
+
+      - name: Solidity Security Stack
+        if: needs.gate-control.outputs.gate_enabled == 'true' && steps.stack.outputs.is_solidity == 'true'
+        uses: ./.metarang-gate/actions/stack-solidity
+
+  # Layer 2: Dynamic Application Security Testing (Nuclei on Staging)
+  dast-nuclei:
+    name: DAST Scan (Nuclei on Staging)
+    runs-on: ubuntu-latest
+    needs: [gate-control, deterministic-scanners]
+    steps:
+      - name: Check Emergency Bypass or Missing Staging URL
+        if: needs.gate-control.outputs.gate_enabled == 'false' || inputs.staging_url == ''
+        run: |
+          if [ "${{ needs.gate-control.outputs.gate_enabled }}" = "false" ]; then
+            echo "Security Gate paused by Owner (Kill-Switch). Bypassing DAST cleanly."
+          else
+            echo "No STAGING_URL configured for this repository. Passing DAST gate."
+          fi
+          exit 0
+
+      - name: Checkout Security Gate Engine
+        if: needs.gate-control.outputs.gate_enabled == 'true' && inputs.staging_url != ''
+        uses: actions/checkout@v4
+        with:
+          repository: iranpsc/Metaverse-Rang-Security-Gate
+          ref: main
+          path: .metarang-gate
+
+      - name: Run Nuclei on Staging
+        if: needs.gate-control.outputs.gate_enabled == 'true' && inputs.staging_url != ''
+        uses: ./.metarang-gate/actions/dast-nuclei
+        with:
+          staging_url: ${{ inputs.staging_url }}
+          scanner_header: ${{ secrets.STAGING_SCANNER_HEADER }}
+          bot_auth_json: ${{ secrets.STAGING_BOT_AUTH_JSON }}
+
+  # Layer 3: Context-Aware AI Red Team Agent (Gemini Flash -> Pro Fallback)
+  ai-redteam-agent:
+    name: AI Red Team Review (Gemini)
+    runs-on: ubuntu-latest
+    needs: [gate-control, deterministic-scanners]
+    steps:
+      - name: Check Emergency Bypass or Fork Safety
+        id: precheck
+        run: |
+          if [ "${{ needs.gate-control.outputs.gate_enabled }}" = "false" ]; then
+            echo "Security Gate paused by Owner (Kill-Switch). Bypassing AI Review cleanly."
+            echo "run_ai=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "${{ inputs.enable_ai_review }}" != "true" ]; then
+            echo "AI Review disabled via workflow input."
+            echo "run_ai=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "${{ github.event.pull_request.head.repo.full_name }}" != "${{ github.repository }}" ]; then
+            echo "::warning::External fork PR detected. Skipping automated API key exposure until maintainer approval."
+            echo "run_ai=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "run_ai=true" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout Target Repository
+        if: steps.precheck.outputs.run_ai == 'true'
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          path: target-repo
+
+      - name: Checkout Security Gate Engine
+        if: steps.precheck.outputs.run_ai == 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: iranpsc/Metaverse-Rang-Security-Gate
+          ref: main
+          path: gate-engine
+
+      - name: Run Context-Aware AI Red Team Agent
+        if: steps.precheck.outputs.run_ai == 'true'
+        uses: ./gate-engine/actions/agent-redteam
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          REPO: ${{ github.repository }}
+          BASE_REF: ${{ github.base_ref }}
+        with:
+          gate_engine_path: gate-engine
+          target_repo_path: target-repo
+          primary_stack: ${{ needs.deterministic-scanners.outputs.primary_stack }}
+          primary_model: ${{ inputs.primary_model }}
+          fallback_model: ${{ inputs.fallback_model }}

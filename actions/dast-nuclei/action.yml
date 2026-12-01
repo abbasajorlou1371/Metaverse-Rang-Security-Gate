@@ -1,0 +1,72 @@
+name: "MetaRang DAST Scanner (Nuclei on Staging)"
+description: "Runs non-destructive Nuclei DAST against Staging URL with optional WAF header & bot citizen auth"
+inputs:
+  staging_url:
+    description: "Staging target URL"
+    required: true
+  scanner_header:
+    description: "Optional custom header for Cloudflare WAF allowlisting (e.g. X-Security-Scanner-Token: value)"
+    required: false
+    default: ""
+  bot_auth_json:
+    description: "Optional JSON secret with login_url, username, password for authenticated Staging citizen bot scanning"
+    required: false
+    default: ""
+runs:
+  using: "composite"
+  steps:
+    - name: Prepare Authenticated Session (If Staging Bot Credentials Provided)
+      id: auth
+      shell: bash
+      env:
+        BOT_AUTH_JSON: ${{ inputs.bot_auth_json }}
+      run: |
+        AUTH_HEADER=""
+        if [ -n "$BOT_AUTH_JSON" ]; then
+          LOGIN_URL=$(echo "$BOT_AUTH_JSON" | jq -r '.login_url // empty')
+          USERNAME=$(echo "$BOT_AUTH_JSON" | jq -r '.username // empty')
+          PASSWORD=$(echo "$BOT_AUTH_JSON" | jq -r '.password // empty')
+          if [ -n "$LOGIN_URL" ] && [ -n "$USERNAME" ] && [ -n "$PASSWORD" ]; then
+            TOKEN=$(curl -sS -X POST "$LOGIN_URL" \
+              -H "Content-Type: application/json" \
+              -d "{\"email\":\"$USERNAME\",\"password\":\"$PASSWORD\"}" | jq -r '.token // .access_token // .data.token // empty')
+            if [ -n "$TOKEN" ]; then
+              echo "::add-mask::$TOKEN"
+              AUTH_HEADER="Authorization: Bearer $TOKEN"
+              echo "Authenticated Staging bot citizen session acquired."
+            fi
+          fi
+        fi
+        echo "auth_header=$AUTH_HEADER" >> "$GITHUB_OUTPUT"
+
+    - name: Build Nuclei Flags
+      id: flags
+      shell: bash
+      env:
+        SCANNER_HEADER: ${{ inputs.scanner_header }}
+        AUTH_HEADER: ${{ steps.auth.outputs.auth_header }}
+      run: |
+        FLAGS="-severity critical,high,medium -etags dos,intrusive,fuzz,brute-force -rl 20 -c 10 -silent -jsonl -o nuclei_report.json"
+        if [ -n "$SCANNER_HEADER" ]; then
+          FLAGS="$FLAGS -H '$SCANNER_HEADER'"
+        fi
+        if [ -n "$AUTH_HEADER" ]; then
+          FLAGS="$FLAGS -H '$AUTH_HEADER'"
+        fi
+        echo "cmd_flags=$FLAGS" >> "$GITHUB_OUTPUT"
+
+    - name: Run Nuclei DAST
+      uses: projectdiscovery/nuclei-action@main
+      with:
+        target: ${{ inputs.staging_url }}
+        flags: ${{ steps.flags.outputs.cmd_flags }}
+
+    - name: Evaluate Nuclei Report
+      shell: bash
+      run: |
+        if [ -s nuclei_report.json ]; then
+          echo "::error::Nuclei DAST found CRITICAL, HIGH, or MEDIUM vulnerabilities on Staging!"
+          cat nuclei_report.json
+          exit 1
+        fi
+        echo "Nuclei DAST completed with zero Critical/High/Medium findings."
