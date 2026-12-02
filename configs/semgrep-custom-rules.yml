@@ -3,7 +3,9 @@ rules:
     languages: [typescript, javascript]
     severity: ERROR
     message: "Unsafe usage of dangerouslySetInnerHTML detected. Sanitize HTML with DOMPurify before rendering."
-    pattern: dangerouslySetInnerHTML={{ __html: $X }}
+    pattern-either:
+      - pattern: '<$TAG ... dangerouslySetInnerHTML={{ __html: $X }} ... />'
+      - pattern: '<$TAG ... dangerouslySetInnerHTML={{ __html: $X }} ...>...</$TAG>'
     metadata:
       category: security
       cwe: "CWE-79: Cross-Site Scripting (XSS)"
